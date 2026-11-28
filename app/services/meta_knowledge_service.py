@@ -10,6 +10,7 @@
 
 import uuid
 from dataclasses import asdict
+from datetime import date, datetime
 from pathlib import Path
 
 from langchain_huggingface import HuggingFaceEndpointEmbeddings
@@ -27,6 +28,7 @@ from app.repositories.mysql.dw.dw_mysql_repository import DWMySQLRepository
 from app.repositories.mysql.meta.meta_mysql_repository import MetaMySQLRepository
 from app.repositories.qdrant.column_qdrant_repository import ColumnQdrantRepository
 from app.repositories.qdrant.metric_qdrant_repository import MetricQdrantRepository
+from app.services.metadata_rules import metric_identity
 
 
 class MetaKnowledgeService:
@@ -68,6 +70,8 @@ class MetaKnowledgeService:
                 name=table.name,
                 role=table.role,
                 description=table.description,
+                knowledge_base_id=meta_config.knowledge_base_id,
+                knowledge_base_name=meta_config.knowledge_base_name,
             )
             table_infos.append(table_info)
 
@@ -79,6 +83,10 @@ class MetaKnowledgeService:
                 column_values = await self.dw_mysql_repository.get_column_values(
                     table.name, column.name
                 )
+                column_values = [
+                    value.isoformat() if isinstance(value, (date, datetime)) else value
+                    for value in column_values
+                ]
                 # 字段 id 使用 table.column 形式，后续在向量索引和全文索引里都会复用
                 column_info = ColumnInfo(
                     id=f"{table.name}.{column.name}",
@@ -104,10 +112,11 @@ class MetaKnowledgeService:
 
         points: list[dict] = []
         for column_info in column_infos:
-            # 一个字段不会只生成一个向量点，而是把名字 描述 别名都拆开建立语义入口
+            # 一个字段会拆成名字 描述 别名多个语义入口，点 id 保持确定性
+            # 这样覆盖更新时 upsert 相同 id 会直接覆盖旧点，避免向量残留
             points.append(
                 {
-                    "id": uuid.uuid4(),
+                    "id": f"{column_info.id}:name",
                     "embedding_text": column_info.name,
                     "payload": asdict(column_info),
                 }
@@ -115,16 +124,16 @@ class MetaKnowledgeService:
 
             points.append(
                 {
-                    "id": uuid.uuid4(),
+                    "id": f"{column_info.id}:description",
                     "embedding_text": column_info.description,
                     "payload": asdict(column_info),
                 }
             )
 
-            for alia in column_info.alias:
+            for index, alia in enumerate(column_info.alias):
                 points.append(
                     {
-                        "id": uuid.uuid4(),
+                        "id": f"{column_info.id}:alias:{index}",
                         "embedding_text": alia,
                         "payload": asdict(column_info),
                     }
@@ -142,7 +151,7 @@ class MetaKnowledgeService:
             )
             embeddings.extend(batch_embeddings)
 
-        ids = [point["id"] for point in points]
+        ids = [str(uuid.uuid5(uuid.NAMESPACE_URL, point["id"])) for point in points]
         payloads = [point["payload"] for point in points]
 
         await self.column_qdrant_repository.upsert(ids, embeddings, payloads)
@@ -169,6 +178,10 @@ class MetaKnowledgeService:
                         column_info.table_id, column_info.name, 100000
                     )
                 )
+                current_column_values = [
+                    value.isoformat() if isinstance(value, (date, datetime)) else value
+                    for value in current_column_values
+                ]
                 current_values_infos = [
                     ValueInfo(
                         id=f"{column_info.id}.{current_column_value}",
@@ -191,7 +204,7 @@ class MetaKnowledgeService:
         for metric in meta_config.metrics:
             # MetricInfo 表达指标本身，当前直接用指标名作为稳定业务 id
             metric_info = MetricInfo(
-                id=metric.name,
+                id=metric_identity(metric.name, metric.relevant_columns),
                 name=metric.name,
                 description=metric.description,
                 relevant_columns=metric.relevant_columns,
@@ -200,7 +213,7 @@ class MetaKnowledgeService:
             metric_infos.append(metric_info)
             for column in metric.relevant_columns:
                 # ColumnMetric 单独表达“某个指标依赖某个字段”这层关系
-                column_metric = ColumnMetric(column_id=column, metric_id=metric.name)
+                column_metric = ColumnMetric(column_id=column, metric_id=metric_info.id)
                 column_metrics.append(column_metric)
 
         # 指标本身和字段关系要放在同一笔事务里，避免只写入其中一部分
@@ -216,10 +229,10 @@ class MetaKnowledgeService:
 
         points: list[dict] = []
         for metric_info in metric_infos:
-            # 和字段一样，一个指标也会拆成名字 描述 别名这几类语义入口
+            # 指标同样拆成名字 描述 别名多个语义入口，点 id 保持确定性便于覆盖
             points.append(
                 {
-                    "id": uuid.uuid4(),
+                    "id": f"{metric_info.id}:name",
                     "embedding_text": metric_info.name,
                     "payload": asdict(metric_info),
                 }
@@ -227,16 +240,16 @@ class MetaKnowledgeService:
 
             points.append(
                 {
-                    "id": uuid.uuid4(),
+                    "id": f"{metric_info.id}:description",
                     "embedding_text": metric_info.description,
                     "payload": asdict(metric_info),
                 }
             )
 
-            for alia in metric_info.alias:
+            for index, alia in enumerate(metric_info.alias):
                 points.append(
                     {
-                        "id": uuid.uuid4(),
+                        "id": f"{metric_info.id}:alias:{index}",
                         "embedding_text": alia,
                         "payload": asdict(metric_info),
                     }
@@ -254,7 +267,7 @@ class MetaKnowledgeService:
             )
             embeddings.extend(batch_embeddings)
 
-        ids = [point["id"] for point in points]
+        ids = [str(uuid.uuid5(uuid.NAMESPACE_URL, point["id"])) for point in points]
         payloads = [point["payload"] for point in points]
 
         await self.metric_qdrant_repository.upsert(ids, embeddings, payloads)
@@ -264,6 +277,11 @@ class MetaKnowledgeService:
         context = OmegaConf.load(config_path)
         schema = OmegaConf.structured(MetaConfig)
         meta_config: MetaConfig = OmegaConf.to_object(OmegaConf.merge(schema, context))
+
+        await self.build_config(meta_config)
+
+    async def build_config(self, meta_config: MetaConfig):
+        """直接根据结构化配置构建知识库，供 Excel 上传等动态入口复用。"""
 
         # 根据配置文件判断后续要进入哪条构建链路
         if meta_config.tables:
@@ -286,3 +304,18 @@ class MetaKnowledgeService:
             # 对指标信息建立向量索引
             await self._save_metrics_to_qdrant(metric_infos)
             logger.info("为指标信息建立向量索引成功")
+
+    async def delete_tables(self, table_ids: list[str]):
+        """覆盖更新前，清理这些表在 MySQL、Qdrant 和 ES 中的旧元数据。"""
+        for table_id in table_ids:
+            # MySQL 的查询和删除放在同一事务里，避免删除一半留下脏数据
+            async with self.meta_mysql_repository.session.begin():
+                metric_ids = await self.meta_mysql_repository.get_metric_ids_by_table(
+                    table_id
+                )
+                await self.meta_mysql_repository.delete_table_metadata(table_id)
+            # 检索层的旧数据也要一并清理，否则覆盖后仍可能召回旧向量/旧取值
+            await self.column_qdrant_repository.delete_by_table(table_id)
+            if metric_ids:
+                await self.metric_qdrant_repository.delete_by_metric_ids(metric_ids)
+            await self.value_es_repository.delete_by_table(table_id)

@@ -21,3 +21,5 @@ class TableInfoMySQL(Base):
     name: Mapped[str | None] = mapped_column(String(128), comment="表名称")
     role: Mapped[str | None] = mapped_column(String(32), comment="表类型(fact/dim)")
     description: Mapped[str | None] = mapped_column(Text, comment="表描述")
+    knowledge_base_id: Mapped[str | None] = mapped_column(String(64), index=True, comment="所属知识库编号")
+    knowledge_base_name: Mapped[str | None] = mapped_column(String(128), comment="所属知识库名称")

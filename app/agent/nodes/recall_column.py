@@ -55,8 +55,13 @@ async def recall_column(state: DataAgentState, runtime: Runtime[DataAgentContext
             embedding = await embedding_client.aembed_query(keyword)
             current_column_infos: list[
                 ColumnInfo
-            ] = await column_qdrant_repository.search(embedding)
+            ] = await column_qdrant_repository.search(
+                embedding, table_ids=state.get("allowed_tables")
+            )
             for column_info in current_column_infos:
+                allowed_tables = state.get("allowed_tables")
+                if allowed_tables is not None and column_info.table_id not in allowed_tables:
+                    continue
                 if column_info.id not in column_info_map:
                     column_info_map[column_info.id] = column_info
 

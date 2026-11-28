@@ -22,6 +22,8 @@ class TableInfoMapper:
             name=table_info_mysql.name,
             role=table_info_mysql.role,
             description=table_info_mysql.description,
+            knowledge_base_id=table_info_mysql.knowledge_base_id,
+            knowledge_base_name=table_info_mysql.knowledge_base_name,
         )
 
     @staticmethod

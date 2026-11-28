@@ -52,9 +52,12 @@ async def recall_value(state: DataAgentState, runtime: Runtime[DataAgentContext]
         value_infos_map: dict[str, ValueInfo] = {}
         for keyword in keywords:
             current_value_infos: list[ValueInfo] = await value_es_repository.search(
-                keyword
+                keyword, table_ids=state.get("allowed_tables")
             )
+            allowed_tables = state.get("allowed_tables")
             for current_value_info in current_value_infos:
+                if allowed_tables is not None and current_value_info.column_id.split(".", 1)[0] not in allowed_tables:
+                    continue
                 if current_value_info.id not in value_infos_map:
                     value_infos_map[current_value_info.id] = current_value_info
 

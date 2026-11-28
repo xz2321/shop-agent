@@ -59,3 +59,13 @@ Thumbs.db
 
 # Local TEI embedding model files (large)
 docker/embedding/
+/data/imports/
+/data/sessions/
+/.vite/
+/logs/
+/taobao_user_behavior_cut.xlsx
+
+# Local agent skill kit and QA screenshots (machine-specific, large)
+/.dsh/
+/frontend/.taste-skill/
+/.ruff_cache/

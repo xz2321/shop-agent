@@ -14,6 +14,8 @@ from langgraph.graph import StateGraph
 
 from app.agent.context import DataAgentContext
 from app.agent.nodes.add_extra_context import add_extra_context
+from app.agent.nodes.classify_intent import classify_intent
+from app.agent.nodes.check_context_sufficiency import check_context_sufficiency
 from app.agent.nodes.correct_sql import correct_sql
 from app.agent.nodes.extract_keywords import extract_keywords
 from app.agent.nodes.filter_metric import filter_metric
@@ -44,6 +46,7 @@ graph_builder = StateGraph(state_schema=DataAgentState, context_schema=DataAgent
 
 # 注册节点：每个节点负责问数链路中的一个清晰步骤
 graph_builder.add_node("extract_keywords", extract_keywords)
+graph_builder.add_node("classify_intent", classify_intent)
 graph_builder.add_node("recall_column", recall_column)
 graph_builder.add_node("recall_value", recall_value)
 graph_builder.add_node("recall_metric", recall_metric)
@@ -51,13 +54,46 @@ graph_builder.add_node("merge_retrieved_info", merge_retrieved_info)
 graph_builder.add_node("filter_metric", filter_metric)
 graph_builder.add_node("filter_table", filter_table)
 graph_builder.add_node("add_extra_context", add_extra_context)
+graph_builder.add_node("check_context_sufficiency", check_context_sufficiency)
 graph_builder.add_node("generate_sql", generate_sql)
 graph_builder.add_node("validate_sql", validate_sql)
 graph_builder.add_node("correct_sql", correct_sql)
 graph_builder.add_node("run_sql", run_sql)
 
+# 自动修正最多两次，避免模型和数据库之间无限重试。
+MAX_SQL_CORRECTIONS = 2
+
+
+async def fail_sql(state, runtime):
+    """重试耗尽后将最后一次数据库/校验错误反馈给调用方。"""
+    error = state.get("error") or "SQL 执行失败，自动修正次数已用尽"
+    runtime.stream_writer({"type": "progress", "step": "SQL失败", "status": "error"})
+    raise RuntimeError(f"SQL 自动修正失败（已尝试 {state.get('correction_attempts', 0)} 次）：{error}")
+
+
+graph_builder.add_node("fail_sql", fail_sql)
+
+
+async def report_insufficient_context(state, runtime):
+    """以面向用户的说明结束查询，不把提示文本包装成 SQL 结果。"""
+    runtime.stream_writer(
+        {"type": "progress", "step": "上下文不足", "status": "error"}
+    )
+    runtime.stream_writer(
+        {"type": "notice", "message": state.get("context_message", "当前上下文不足以回答该问题。")}
+    )
+    return {}
+
+
+graph_builder.add_node("report_insufficient_context", report_insufficient_context)
+
 # 从用户问题开始，先抽取关键词作为后续检索的基础
-graph_builder.add_edge(START, "extract_keywords")
+graph_builder.add_edge(START, "classify_intent")
+graph_builder.add_conditional_edges(
+    "classify_intent",
+    path=lambda state: state["intent"],
+    path_map={"data_query": "extract_keywords", "other": END},
+)
 
 # 关键词抽取后并行进入三类召回，分别面向字段 字段值和业务指标
 graph_builder.add_edge("extract_keywords", "recall_column")
@@ -76,17 +112,39 @@ graph_builder.add_edge("merge_retrieved_info", "filter_metric")
 # 表和指标都过滤完成后，统一补充生成 SQL 所需的上下文
 graph_builder.add_edge("filter_table", "add_extra_context")
 graph_builder.add_edge("filter_metric", "add_extra_context")
-graph_builder.add_edge("add_extra_context", "generate_sql")
+graph_builder.add_edge("add_extra_context", "check_context_sufficiency")
+graph_builder.add_conditional_edges(
+    "check_context_sufficiency",
+    path=lambda state: "generate_sql" if state["context_sufficient"] else "report_insufficient_context",
+    path_map={
+        "generate_sql": "generate_sql",
+        "report_insufficient_context": "report_insufficient_context",
+    },
+)
+graph_builder.add_edge("report_insufficient_context", END)
 graph_builder.add_edge("generate_sql", "validate_sql")
 
 # SQL 校验通过就直接执行，校验失败则先进入修正节点
 graph_builder.add_conditional_edges(
     source="validate_sql",
-    path=lambda state: "run_sql" if state["error"] is None else "correct_sql",
-    path_map={"run_sql": "run_sql", "correct_sql": "correct_sql"},
+    path=lambda state: (
+        "run_sql" if state["error"] is None else
+        "correct_sql" if state.get("correction_attempts", 0) < MAX_SQL_CORRECTIONS else
+        "fail_sql"
+    ),
+    path_map={"run_sql": "run_sql", "correct_sql": "correct_sql", "fail_sql": "fail_sql"},
 )
-graph_builder.add_edge("correct_sql", "run_sql")
-graph_builder.add_edge("run_sql", END)
+graph_builder.add_edge("correct_sql", "validate_sql")
+graph_builder.add_conditional_edges(
+    source="run_sql",
+    path=lambda state: (
+        "end" if state.get("error") is None else
+        "correct_sql" if state.get("correction_attempts", 0) < MAX_SQL_CORRECTIONS else
+        "fail_sql"
+    ),
+    path_map={"end": END, "correct_sql": "correct_sql", "fail_sql": "fail_sql"},
+)
+graph_builder.add_edge("fail_sql", END)
 
 # 编译后的 graph 是对外使用的 Agent 执行入口
 graph = graph_builder.compile()

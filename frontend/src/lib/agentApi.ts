@@ -2,11 +2,12 @@
  * 智能体接口客户端
  * 封装后端 /api/query SSE 流式接口请求与事件解析逻辑
  */
-import type { AgentEvent } from "../types/agent";
+import type { AgentEvent, McpToolInfo } from "../types/agent";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "";
 
 type QueryOptions = {
+  knowledgeBaseId?: string;
   signal?: AbortSignal;
   onEvent: (event: AgentEvent) => void;
 };
@@ -18,7 +19,7 @@ export async function streamQuery(query: string, options: QueryOptions) {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
     },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, knowledge_base_id: options.knowledgeBaseId || null }),
     signal: options.signal,
   });
 
@@ -55,6 +56,56 @@ export async function streamQuery(query: string, options: QueryOptions) {
   if (tail) {
     options.onEvent(tail);
   }
+}
+
+export type McpConnection = { serverUrl: string; token: string; enabledTools: string[] };
+
+export async function fetchMcpTools(connection: Pick<McpConnection, "serverUrl" | "token">): Promise<McpToolInfo[]> {
+  const response = await fetch(`${API_BASE_URL}/api/mcp/tools`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ server_url: connection.serverUrl, token: connection.token || null }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `连接失败：HTTP ${response.status}`);
+  return payload.tools as McpToolInfo[];
+}
+
+export async function streamMcpQuery(query: string, connection: McpConnection, options: Omit<QueryOptions, "knowledgeBaseId">) {
+  const response = await fetch(`${API_BASE_URL}/api/mcp/query`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({
+      query,
+      server_url: connection.serverUrl,
+      token: connection.token || null,
+      enabled_tools: connection.enabledTools,
+    }),
+    signal: options.signal,
+  });
+  if (!response.ok) throw new Error(`MCP 请求失败：HTTP ${response.status}`);
+  if (!response.body) throw new Error("浏览器未返回可读取的流式响应。");
+  await readEventStream(response.body, options.onEvent);
+}
+
+async function readEventStream(body: ReadableStream<Uint8Array>, onEvent: (event: AgentEvent) => void) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split(/\n\n/);
+    buffer = chunks.pop() ?? "";
+    for (const chunk of chunks) {
+      const event = parseSseChunk(chunk);
+      if (event) onEvent(event);
+    }
+  }
+  buffer += decoder.decode();
+  const tail = parseSseChunk(buffer);
+  if (tail) onEvent(tail);
 }
 
 function parseSseChunk(chunk: string): AgentEvent | null {

@@ -42,11 +42,11 @@ class QueryService:
         self.metric_qdrant_repository = metric_qdrant_repository
         self.value_es_repository = value_es_repository
 
-    async def query(self, query: str):
+    async def query(self, query: str, knowledge_base_id: str | None = None):
         """执行一次问数工作流，并逐段产出 SSE 消息"""
 
         # State 只放会被图节点读写和合并的业务数据，外部工具对象不塞进 State
-        state = DataAgentState(query=query)
+        state = DataAgentState(query=query, knowledge_base_id=knowledge_base_id)
         # Context 保存本次图执行需要复用的外部依赖，节点通过 runtime.context 读取
         context = DataAgentContext(
             column_qdrant_repository=self.column_qdrant_repository,
@@ -57,6 +57,16 @@ class QueryService:
             dw_mysql_repository=self.dw_mysql_repository,
         )
         try:
+            if knowledge_base_id is not None:
+                table_ids = await self.meta_mysql_repository.knowledge_base_table_ids(knowledge_base_id)
+                if not table_ids:
+                    raise ValueError("所选知识库不存在或尚未建立，请重新选择")
+                state["allowed_tables"] = table_ids
+                state["allowed_columns"] = await self.meta_mysql_repository.column_ids_for_tables(table_ids)
+                state["knowledge_base_name"] = (
+                    await self.meta_mysql_repository.get_knowledge_base_name(knowledge_base_id)
+                    or knowledge_base_id
+                )
             # stream_mode="custom" 对应节点内部 writer(...) 写出的进度消息
             async for chunk in graph.astream(
                 input=state, context=context, stream_mode="custom"

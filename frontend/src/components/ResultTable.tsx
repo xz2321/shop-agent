@@ -1,8 +1,9 @@
 /**
- * 查询结果表格组件
- * 将后端返回的结构化数据归一化为可滚动表格
+ * 查询结果表格
+ *
+ * 数字右对齐并等宽，表头吸顶，行只用发丝线分隔。
  */
-import { Database, FileJson } from "lucide-react";
+import { TableProperties } from "lucide-react";
 
 function normalizeRows(data: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(data)) {
@@ -21,9 +22,17 @@ function normalizeRows(data: unknown): Array<Record<string, unknown>> {
 }
 
 function formatCell(value: unknown) {
-  if (value === null || value === undefined) return "-";
+  if (value === null || value === undefined) return "—";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+function isNumeric(value: unknown) {
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value !== "string") return false;
+  // 兼容 "128,430,210.00"、"34.6%"、"￥1,200" 这类后端常见格式
+  const normalized = value.trim().replace(/[,\s￥¥$%]/g, "");
+  return normalized !== "" && /^-?\d+(\.\d+)?$/.test(normalized);
 }
 
 export function ResultTable({ data }: { data: unknown }) {
@@ -35,31 +44,42 @@ export function ResultTable({ data }: { data: unknown }) {
     }, new Set<string>()),
   );
 
-  if (columns.length === 0) {
-    return null;
+  if (columns.length === 0) return null;
+
+  const numericColumn = new Map<string, boolean>();
+  for (const column of columns) {
+    const values = rows.map((row) => row[column]).filter((value) => value !== null && value !== undefined);
+    numericColumn.set(
+      column,
+      values.length > 0 && values.every((value) => isNumeric(value)),
+    );
   }
 
   return (
-    <section className="mt-4 overflow-hidden border border-ink/10 bg-white/70 shadow-line">
-      <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Database className="h-4 w-4 text-moss" aria-hidden="true" />
+    <section className="mt-5 overflow-hidden rounded-md border border-ink/10">
+      <header className="flex items-center justify-between gap-3 border-b border-ink/10 bg-surface px-3.5 py-2.5">
+        <span className="inline-flex items-center gap-2 text-[12px] font-medium text-ink/70">
+          <TableProperties className="h-3.5 w-3.5 text-ink/50" aria-hidden="true" />
           查询结果
-        </div>
-        <div className="flex items-center gap-2 text-xs text-ink/55">
-          <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
-          {rows.length} 行
-        </div>
-      </div>
-      <div className="max-h-[360px] overflow-auto">
-        <table className="min-w-full border-separate border-spacing-0 text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-[#efe6d8]">
+        </span>
+        <span className="font-mono text-[11px] tabular-nums text-ink/50">
+          {rows.length} 行 · {columns.length} 列
+        </span>
+      </header>
+
+      <div className="max-h-[420px] overflow-auto">
+        <table className="w-full min-w-[520px] border-collapse text-[13px]">
+          <thead className="sticky top-0 z-10 bg-[#eeede7]">
             <tr>
               {columns.map((column) => (
                 <th
                   key={column}
                   scope="col"
-                  className="border-b border-ink/10 px-4 py-3 font-semibold text-ink/70"
+                  className={
+                    numericColumn.get(column)
+                      ? "whitespace-nowrap border-b border-ink/10 px-3.5 py-2 text-right font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink/60"
+                      : "whitespace-nowrap border-b border-ink/10 px-3.5 py-2 text-left font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink/60"
+                  }
                 >
                   {column}
                 </th>
@@ -68,9 +88,19 @@ export function ResultTable({ data }: { data: unknown }) {
           </thead>
           <tbody>
             {rows.map((row, rowIndex) => (
-              <tr key={rowIndex} className="odd:bg-white/45 even:bg-white/20">
+              <tr
+                key={rowIndex}
+                className="transition-colors hover:bg-ink/[0.025]"
+              >
                 {columns.map((column) => (
-                  <td key={column} className="border-b border-ink/5 px-4 py-3 text-ink/80">
+                  <td
+                    key={column}
+                    className={
+                      numericColumn.get(column)
+                        ? "whitespace-nowrap border-b border-ink/[0.06] px-3.5 py-2 text-right tabular-nums text-ink/85"
+                        : "whitespace-nowrap border-b border-ink/[0.06] px-3.5 py-2 text-ink/75"
+                    }
+                  >
                     {formatCell(row[column])}
                   </td>
                 ))}

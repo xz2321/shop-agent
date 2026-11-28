@@ -59,17 +59,55 @@ class ValueESRepository:
             await self.client.bulk(operations=batch_operations)
 
     async def search(
-        self, keyword: str, score_threshold: float = 0.6, limit: int = 20
+        self, keyword: str, score_threshold: float = 0.6, limit: int = 20,
+        dataset: str | None = None, table_ids: list[str] | None = None,
     ) -> list[ValueInfo]:
         """按关键词全文检索字段取值，并还原为 ValueInfo 实体"""
+
+        if table_ids == []:
+            return []
+        if table_ids is not None:
+            table_filter = {
+                "bool": {
+                    "should": [
+                        {"prefix": {"column_id": f"{table_id}."}}
+                        for table_id in table_ids
+                    ],
+                    "minimum_should_match": 1,
+                }
+            }
+            query = {"bool": {"must": [{"match": {"value": keyword}}], "filter": [table_filter]}}
+        elif dataset:
+            query = {"bool": {"must": [{"match": {"value": keyword}}], "filter": [{"prefix": {"column_id": f"{dataset}."}}]}}
+        else:
+            query = {"match": {"value": keyword}}
 
         resp = await self.client.search(
             index=self.index_name,
             # value 字段启用了 IK 分词，match 查询可以处理中文短语和枚举值匹配
-            query={"match": {"value": keyword}},
+            query=query,
             size=limit,
             # 过滤掉相关度过低的命中，避免把明显无关的取值带入后续上下文
             min_score=score_threshold,
         )
         # ES 文档 _source 中保存的是 ValueInfo 的字段结构，业务层继续使用实体对象
         return [ValueInfo(**hit["_source"]) for hit in resp["hits"]["hits"]]
+
+    async def delete_by_table(self, table_id: str):
+        """删除指定表所有字段的取值文档，覆盖更新前用于清理旧数据。"""
+        await self.client.delete_by_query(
+            index=self.index_name,
+            query={"prefix": {"column_id": f"{table_id}."}},
+            refresh=True,
+        )
+
+    async def list_synced_column_ids(self, table_id: str) -> set[str]:
+        """查询某表下已同步取值的字段 id 集合，用于反向加载时还原 sync 状态。"""
+        resp = await self.client.search(
+            index=self.index_name,
+            query={"prefix": {"column_id": f"{table_id}."}},
+            aggs={"synced": {"terms": {"field": "column_id", "size": 1000}}},
+            size=0,
+        )
+        buckets = resp["aggregations"]["synced"]["buckets"]
+        return {bucket["key"] for bucket in buckets}

@@ -1,0 +1,24 @@
+你是一名资深数据分析师，正在为一张从 Excel 导入的数据表生成元数据，用于后续的自然语言问数（Text-to-SQL）系统。
+
+数据表信息如下：
+- table：系统内部表标识
+- sheet_name：Excel 工作表名称
+- 字段清单：每个字段包含 id（系统内部字段完整标识）、display_name（Excel 原始列名）、sample_values（部分抽样取值，可能为空）
+
+table: {table}
+sheet_name: {sheet_name}
+
+{columns}
+
+请完成以下任务：
+不要猜测行为编码与浏览、收藏、加购、购买的对应关系；无用户提供的数据字典时标注“编码含义待确认”。ID、类型、类目编码不属于可求和度量。
+1. table_description：用一句话中文描述这张表的业务含义（结合工作表名称和字段清单推断，不要编造）
+2. 为每个字段生成 description（一句话中文业务描述）和 aliases（2~4 个中文同义词或常见叫法）
+3. 针对数值型度量字段推断核心业务指标；如果这是用户行为/事件明细表，即使没有金额字段，也可以推断行为次数、独立用户数、独立商品数等计数指标（通常 0~3 个，不要为无业务含义的字段强行造指标），每个指标包含：
+   - name：英文指标标识（如 total_amount、avg_price）
+   - description：一句话中文指标口径说明
+   - aliases：2~4 个中文指标名
+   - relevant_columns：该指标依赖的字段 id 列表（必须使用上面字段清单里的 id）
+
+严格要求只输出一个 JSON 对象，不要输出任何解释、Markdown 代码块或其他文字，格式如下：
+{{"table_description": "表业务描述", "columns": [{{"name": "字段 id", "description": "业务描述", "aliases": ["同义词1", "同义词2"]}}], "metrics": [{{"name": "指标英文标识", "description": "指标口径", "aliases": ["指标中文名"], "relevant_columns": ["字段 id"]}}]}}

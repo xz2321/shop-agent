@@ -19,6 +19,9 @@ export function summarizeResult(data: unknown) {
   }
 
   if (data && typeof data === "object") {
+    if ("message" in data && typeof data.message === "string") {
+      return data.message;
+    }
     return "查询完成，已返回结构化结果。";
   }
 

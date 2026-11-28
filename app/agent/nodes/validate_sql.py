@@ -10,6 +10,7 @@ from langgraph.runtime import Runtime
 from app.agent.context import DataAgentContext
 from app.agent.state import DataAgentState
 from app.core.log import logger
+from app.core.sql_scope import validate_query_scope
 from app.repositories.mysql.dw.dw_mysql_repository import DWMySQLRepository
 
 
@@ -23,11 +24,13 @@ async def validate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]
     try:
         # 读取 generate_sql 或 correct_sql 写入状态的候选 SQL
         sql = state["sql"]
+        allowed_tables = state.get("allowed_tables")
 
         # SQL 可用性必须交给真实数仓判断，这里从运行时上下文取 DW Repository
         dw_mysql_repository: DWMySQLRepository = runtime.context["dw_mysql_repository"]
 
         try:
+            validate_query_scope(sql, allowed_tables=allowed_tables)
             # validate 内部使用 explain <sql>，只关心数据库能否成功解析这条 SQL
             await dw_mysql_repository.validate(sql)
             writer({"type": "progress", "step": step, "status": "success"})

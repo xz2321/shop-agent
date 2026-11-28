@@ -55,8 +55,14 @@ async def recall_metric(state: DataAgentState, runtime: Runtime[DataAgentContext
             embedding = await embedding_client.aembed_query(keyword)
             current_metric_infos: list[
                 MetricInfo
-            ] = await metric_qdrant_repository.search(embedding)
+            ] = await metric_qdrant_repository.search(embedding, allowed_columns=state.get("allowed_columns"))
+            allowed_tables = state.get("allowed_tables")
             for metric_info in current_metric_infos:
+                if allowed_tables is not None and (
+                    not metric_info.relevant_columns
+                    or not all(column.split(".", 1)[0] in allowed_tables for column in metric_info.relevant_columns)
+                ):
+                    continue
                 if metric_info.id not in metric_info_map:
                     metric_info_map[metric_info.id] = metric_info
 

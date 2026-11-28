@@ -10,7 +10,10 @@ CREATE TABLE table_info
     id          VARCHAR(64) PRIMARY KEY COMMENT '表编号',
     name        VARCHAR(128) COMMENT '表名称',
     role        VARCHAR(32) COMMENT '表类型(fact/dim)',
-    description TEXT COMMENT '表描述'
+    description TEXT COMMENT '表描述',
+    knowledge_base_id VARCHAR(64) COMMENT '所属知识库编号',
+    knowledge_base_name VARCHAR(128) COMMENT '所属知识库名称',
+    INDEX idx_table_info_knowledge_base_id (knowledge_base_id)
 );
 
 
@@ -45,4 +48,11 @@ CREATE TABLE column_metric
     column_id VARCHAR(64) COMMENT '列编号',
     metric_id VARCHAR(64) COMMENT '指标编号',
     PRIMARY KEY (column_id, metric_id)
+);
+
+DROP TABLE IF EXISTS dataset_draft;
+CREATE TABLE dataset_draft
+(
+    id   VARCHAR(64) PRIMARY KEY COMMENT '草稿编号',
+    data JSON COMMENT '草稿内容'
 );

@@ -59,3 +59,5 @@ class MetaConfig:
 
     tables: Optional[list[TableConfig]] = None
     metrics: Optional[list[MetricConfig]] = None
+    knowledge_base_id: str = "ecommerce_sales"
+    knowledge_base_name: str = "电商销售数据"

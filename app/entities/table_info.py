@@ -16,3 +16,5 @@ class TableInfo:
     name: str
     role: str
     description: str
+    knowledge_base_id: str | None = None
+    knowledge_base_name: str | None = None

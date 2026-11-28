@@ -64,6 +64,11 @@ class DataAgentState(TypedDict):
     """一次问数链路中的核心状态"""
 
     query: str  # 用户输入的查询
+    knowledge_base_id: str | None  # 可选知识库范围
+    knowledge_base_name: str | None
+    allowed_tables: list[str] | None  # 当前知识库允许查询的所有表
+    allowed_columns: list[str] | None
+    intent: str  # 问题意图：data_query 或 other
     keywords: list[str]  # 抽取的关键词
     retrieved_column_infos: list[ColumnInfo]  # 检索到的字段信息
     retrieved_metric_infos: list[MetricInfo]  # 检索到的指标信息
@@ -77,3 +82,7 @@ class DataAgentState(TypedDict):
     sql: str  # 生成或校正后的SQL
 
     error: str  # 校验SQL时出现的错误信息
+    correction_attempts: int  # SQL 修正次数，限制自动重试
+    context_sufficient: bool  # 当前检索上下文能否支持回答
+    context_message: str  # 上下文不足时展示给用户的说明
+    missing_context: list[str]  # 缺失的指标、维度或字段

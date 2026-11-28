@@ -13,3 +13,6 @@ class QuerySchema(BaseModel):
 
     # 前端请求体中的 query 字段，例如 {"query": "统计华北地区销售额"}
     query: str
+    knowledge_base_id: str | None = None
+    # Backward-compatible alias for clients that still send `dataset`.
+    dataset: str | None = None

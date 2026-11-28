@@ -9,7 +9,15 @@ Repository 只关心集合存在和向量点如何稳定落库
 
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.models import PointStruct
-from qdrant_client.models import Distance, VectorParams
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    FilterSelector,
+    MatchAny,
+    MatchValue,
+    VectorParams,
+)
 
 from app.conf.app_config import app_config
 from app.entities.column_info import ColumnInfo
@@ -51,14 +59,34 @@ class ColumnQdrantRepository:
             )
 
     async def search(
-        self, embedding: list[float], score_threshold: float = 0.6, limit: int = 20
+        self, embedding: list[float], score_threshold: float = 0.6, limit: int = 20,
+        dataset: str | None = None, table_ids: list[str] | None = None,
     ) -> list[ColumnInfo]:
         """按向量相似度检索字段元数据，并还原为 ColumnInfo 实体"""
+        if table_ids == []:
+            return []
+        query_filter = None
+        if table_ids is not None:
+            query_filter = Filter(must=[FieldCondition(key="table_id", match=MatchAny(any=table_ids))])
+        elif dataset:
+            query_filter = Filter(must=[FieldCondition(key="table_id", match=MatchValue(value=dataset))])
         result = await self.client.query_points(
             collection_name=self.collection_name,
             query=embedding,
+            query_filter=query_filter,
             limit=limit,
             score_threshold=score_threshold,
         )
         # Qdrant 只保存字段元数据 payload，业务层继续使用 ColumnInfo
         return [ColumnInfo(**point.payload) for point in result.points]
+
+    async def delete_by_table(self, table_id: str):
+        """删除指定表的所有字段向量点，覆盖更新前用于清理旧数据。"""
+        await self.client.delete(
+            collection_name=self.collection_name,
+            points_selector=FilterSelector(
+                filter=Filter(
+                    must=[FieldCondition(key="table_id", match=MatchValue(value=table_id))]
+                )
+            ),
+        )

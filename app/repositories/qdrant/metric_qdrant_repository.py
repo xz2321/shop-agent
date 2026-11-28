@@ -8,7 +8,16 @@
 """
 
 from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import Distance, PointStruct, VectorParams
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    FilterSelector,
+    MatchAny,
+    MatchExcept,
+    PointStruct,
+    VectorParams,
+)
 
 from app.conf.app_config import app_config
 from app.entities.metric_info import MetricInfo
@@ -53,15 +62,38 @@ class MetricQdrantRepository:
             )
 
     async def search(
-        self, embedding: list[float], score_threshold: float = 0.6, limit: int = 20
+        self, embedding: list[float], score_threshold: float = 0.6, limit: int = 20,
+        allowed_columns: list[str] | None = None,
     ) -> list[MetricInfo]:
         """按向量相似度检索指标元数据，并还原为 MetricInfo 实体"""
 
+        if allowed_columns == []:
+            return []
+        query_filter = None
+        if allowed_columns is not None:
+            query_filter = Filter(
+                must=[FieldCondition(key="relevant_columns", match=MatchAny(any=allowed_columns))],
+                must_not=[FieldCondition(key="relevant_columns", match=MatchExcept(**{"except": allowed_columns}))],
+            )
         result = await self.client.query_points(
             collection_name=self.collection_name,
             query=embedding,
+            query_filter=query_filter,
             limit=limit,
             score_threshold=score_threshold,
         )
         # Qdrant point 的 payload 中保存的是指标元数据，业务层继续使用 MetricInfo
         return [MetricInfo(**point.payload) for point in result.points]
+
+    async def delete_by_metric_ids(self, metric_ids: list[str]):
+        """删除指定指标的向量点，覆盖更新前用于清理旧数据。"""
+        if not metric_ids:
+            return
+        await self.client.delete(
+            collection_name=self.collection_name,
+            points_selector=FilterSelector(
+                filter=Filter(
+                    must=[FieldCondition(key="id", match=MatchAny(any=metric_ids))]
+                )
+            ),
+        )

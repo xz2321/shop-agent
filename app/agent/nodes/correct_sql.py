@@ -32,7 +32,7 @@ async def correct_sql(state: DataAgentState, runtime: Runtime[DataAgentContext])
         db_info = state["db_info"]
         query = state["query"]
 
-        # sql 是待修正的候选 SQL，error 是数据库 explain 返回的具体错误信息
+        # sql 是待修正的候选 SQL，error 可能来自 EXPLAIN 或实际执行
         sql = state["sql"]
         error = state["error"]
 
@@ -71,7 +71,10 @@ async def correct_sql(state: DataAgentState, runtime: Runtime[DataAgentContext])
 
         logger.info(f"校正后的SQL：{result}")
         writer({"type": "progress", "step": step, "status": "success"})
-        return {"sql": result}
+        return {
+            "sql": result,
+            "correction_attempts": state.get("correction_attempts", 0) + 1,
+        }
     except Exception as e:
         logger.error(f"{step} failed: {e}")
         writer({"type": "progress", "step": step, "status": "error"})

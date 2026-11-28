@@ -1,3 +1,6 @@
+knowledge_base_id: ecommerce_sales
+knowledge_base_name: 电商销售数据
+
 tables:
   - name: dim_region
     role: dim

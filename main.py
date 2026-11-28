@@ -11,14 +11,22 @@ import uuid
 from fastapi import FastAPI, Request
 
 from app.api.lifespan import lifespan
+from app.api.routers.dataset_router import dataset_router
+from app.api.routers.mcp_router import mcp_router
 from app.api.routers.query_router import query_router
+from app.api.routers.session_router import session_router
 from app.core.context import request_id_ctx_var
+from app.services.mcp_server import mcp_app
 
 # lifespan 交给 FastAPI 管理，用于在服务启动和关闭时统一初始化与释放外部客户端
 app = FastAPI(lifespan=lifespan)
 
 # 把查询路由注册进应用；没有挂载时，/docs 和真实 HTTP 请求都访问不到该接口
 app.include_router(query_router)
+app.include_router(dataset_router)
+app.include_router(mcp_router)
+app.include_router(session_router)
+app.mount("/", mcp_app)
 
 
 @app.middleware("http")

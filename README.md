@@ -228,6 +228,8 @@ SSE 消息类型：
 | `result`   | 最终查询结果 |
 | `error`    | 全局异常消息 |
 
+聊天会话和消息记录通过后端 `GET/PUT /api/sessions` 接口持久化到 SQLite，数据库文件位于 `data/sessions/sessions.sqlite3`。升级后首次启动时，浏览器中已有的旧会话会在 SQLite 尚无会话记录时自动迁移。
+
 ### 9. 启动前端
 
 ```bash
@@ -246,6 +248,14 @@ cp .env.example .env
 ```bash
 VITE_DEV_PROXY_TARGET=http://127.0.0.1:8000
 ```
+
+### 使用内置 MCP 客户端
+
+前端的「MCP 工具」入口可以连接外部 MCP 服务并读取工具说明。当前支持 Streamable HTTP；本机服务可使用 `http://127.0.0.1:<端口>/mcp`，远程服务请使用 HTTPS。连接后勾选允许模型调用的工具，再启用「用 MCP 工具回答新问题」。关闭该选项时，问题仍走项目原有的 LangGraph 问数流程。
+
+本项目也通过 `http://127.0.0.1:8000/mcp` 发布 MCP 服务，提供 `ask_analytics_question` 和 `list_knowledge_bases` 工具。启动项目后，在「MCP 工具」中填入该地址并读取工具，即可让当前网页客户端通过 MCP 调用本项目的问数流程。MCP 服务地址和可选 Bearer Token 保存在当前浏览器本地；后端会代表客户端连接 MCP 服务。仅连接可信服务并启用可信工具。
+
+后端接口：`POST /api/mcp/tools` 用于发现工具；`POST /api/mcp/query` 通过模型选择并执行已启用的工具，SSE 流会返回每次工具调用、结果和最终回答。
 
 ## 📚 配套教程目录
 

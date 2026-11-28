@@ -35,6 +35,12 @@ async def merge_retrieved_info(
         retrieved_column_infos: list[ColumnInfo] = state["retrieved_column_infos"]
         retrieved_metric_infos: list[MetricInfo] = state["retrieved_metric_infos"]
         retrieved_value_infos: list[ValueInfo] = state["retrieved_value_infos"]
+        allowed_tables = state.get("allowed_tables")
+        if allowed_tables is not None:
+            allowed_table_set = set(allowed_tables)
+            retrieved_column_infos = [item for item in retrieved_column_infos if item.table_id in allowed_table_set]
+            retrieved_value_infos = [item for item in retrieved_value_infos if item.column_id.split(".", 1)[0] in allowed_table_set]
+            retrieved_metric_infos = [item for item in retrieved_metric_infos if item.relevant_columns and all(column.split(".", 1)[0] in allowed_table_set for column in item.relevant_columns)]
 
         meta_mysql_repository = runtime.context["meta_mysql_repository"]
 
@@ -82,6 +88,8 @@ async def merge_retrieved_info(
         # 所以这里先把分散的字段按 table_id 归到各自所属表下面。
         table_to_columns_map: dict[str, list[ColumnInfo]] = {}
         for column_info in retrieved_column_infos_map.values():
+            if column_info is None or (allowed_tables is not None and column_info.table_id not in allowed_tables):
+                continue
             table_id = column_info.table_id
             if table_id not in table_to_columns_map:
                 table_to_columns_map[table_id] = []
