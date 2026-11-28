@@ -31,9 +31,11 @@
 
 ## 界面
 
-| 问数结果 | 移动端 |
+同一个网页在桌面与窄屏下的表现（无独立移动端 App）：
+
+| 桌面（1440px） | 窄屏（390px） |
 | --- | --- |
-| ![问数结果](docs/images/screenshots/result.png) | ![移动端](docs/images/screenshots/result-mobile.png) |
+| ![问数结果](docs/images/screenshots/result.png) | ![窄屏效果](docs/images/screenshots/result-narrow.png) |
 
 | 知识库管理 | 导入内容审核 |
 | --- | --- |
