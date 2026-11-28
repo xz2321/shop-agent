@@ -1,236 +1,216 @@
-<div align='center'>
-  <h1 style="margin-top: 15px;">「电商问数」智能数据分析 Agent</h1>
-  <h4><b>shopkeeper-agent</b></h4>
-  <p><em>可能是全网最适合用于系统学习 LangGraph 的智能问数实战项目，配套系统性文字教程与对应章节分支，带你打通混合检索、多阶段推理、SQL 生成与执行全链路</em></p>
+<div align="center">
+
+# 电商问数 · Shopkeeper Agent
+
+**基于 LangGraph 的 NL2SQL 智能问数系统**：混合检索 → 多阶段推理 → SQL 生成 · 校验 · 修正 · 执行 → SSE 流式返回
+
+![LangGraph](https://img.shields.io/badge/LangGraph-Agentic%20Workflow-1C3C3C?style=flat)
+![FastAPI](https://img.shields.io/badge/FastAPI-SSE-009688?style=flat&logo=fastapi&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20Search-DC244C?style=flat)
+![Elasticsearch](https://img.shields.io/badge/Elasticsearch-Full--text-005571?style=flat&logo=elasticsearch&logoColor=white)
+![React](https://img.shields.io/badge/React%2019-Vite-61DAFB?style=flat&logo=react&logoColor=black)
+![License](https://img.shields.io/badge/License-MIT-3DA639?style=flat)
+
 </div>
 
-<div align='center'>
+> **来源说明**：本项目基于 [didilili/shopkeeper-agent](https://github.com/didilili/shopkeeper-agent) 二次开发。原项目是《AI 智能体实战速成指南》的配套实战源码（MIT 协议）。我在其基础上补充了知识库与数据集管理、Excel 导入、MCP 双向接入、会话持久化、评测集，以及一次完整的前端重构。原始 LICENSE 与版权声明已保留。
 
-![AI](https://img.shields.io/badge/AI-Agent-00c853?style=flat)
-![Python](https://img.shields.io/badge/Python-3.14-3776AB.svg?logo=python&logoColor=white)
-![LangGraph](https://img.shields.io/badge/LangGraph-Agentic%20Workflow-1C3C3C.svg)
-![Stars](https://img.shields.io/github/stars/didilili/shopkeeper-agent?logo=github&style=flat)
-[![Read Online](https://img.shields.io/badge/在线教程-点击访问-blue?logo=bookstack)](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/0-%E5%89%8D%E8%A8%80)
+![首页](docs/images/screenshots/home.png)
 
-</div>
+## 它解决什么问题
 
-**📢 说明**：本套实战项目已更新完成，配套教程、章节分支和前后端代码均可对照学习。
+业务同学不写 SQL，数据同学也记不住全部表结构、字段含义、指标口径和真实取值。把问题直接丢给大模型，典型失败是四件事：**表选错、字段选错、指标口径理解错、SQL 幻觉**。
 
-如果你正在找一个适合学习 `LangGraph`、`Qdrant`、`MySQL`、`FastAPI` 和 AI Agent 工程开发的实战项目，「电商问数」很可能是最适合你的项目。
+这个项目的做法是 **先检索、再推理、最后生成**：
 
-它不是只调用一次大模型接口，也不是写几个 Prompt 演示 SQL 生成结果。这个项目围绕电商数仓问数场景，先构建元数据知识库，再做字段、指标、字段取值的混合检索，随后用 LangGraph 编排多阶段问数流程，完成 SQL 生成、校验、修正、执行和前端流式展示。换句话说，你学到的不是某一个框架 API，而是一条 AI 应用从数据准备、检索增强、智能体编排、接口交付到前端联调的完整项目主线。
+1. 把数仓的元数据整理成可检索的知识库（表 / 字段 / 指标 / 字段真实取值）
+2. 用户提问后，先抽取关键词，再从字段、指标、取值三个方向并行召回
+3. 把召回结果合并、裁剪成一份明确的上下文，交给模型生成 SQL
+4. SQL 先做语法与作用域校验，再执行；失败则带着报错自动修正（最多 2 次）
+5. 全程通过 SSE 把每一步进度推给前端，最后返回结果表
 
-> 本套仓库是 [ai-agents-from-zero](https://github.com/didilili/ai-agents-from-zero) 教程体系中的 [实战项目-电商问数](https://github.com/didilili/ai-agents-from-zero/tree/main/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0) 配套源码仓库，除了可直接运行和二次开发的项目代码之外，也提供了与教程章节对应的 Git 分支演进过程，以及完整的在线图文讲义入口。
-> 如果你想系统学习「AI智能体 大模型应用开发」，也可直接从系统教程 [AI 智能体实战速成指南-大模型入门](https://didilili.github.io/ai-agents-from-zero/#/) 开始。
+## 界面
 
-![电商问数前端首页：样例问题、自然语言输入和智能数据分析 Agent 界面](docs/images/shopkeeper-agent-home.jpg)
+| 问数结果 | 移动端 |
+| --- | --- |
+| ![问数结果](docs/images/screenshots/result.png) | ![移动端](docs/images/screenshots/result-mobile.png) |
 
-## 📖 项目介绍
+| 知识库管理 | 导入内容审核 |
+| --- | --- |
+| ![知识库管理](docs/images/screenshots/dialog-dataset.png) | ![审核](docs/images/screenshots/dialog-review.png) |
 
-在真实问数场景里，业务同学通常不会写 SQL，数据分析同学也很难随时记住所有表结构、字段含义、指标口径和字段取值。单纯把自然语言问题直接交给大模型，很容易出现表选错、字段选错、指标理解错和 SQL 幻觉等问题。
+| MCP 工具连接 | 回复中的 Markdown 表格 |
+| --- | --- |
+| ![MCP](docs/images/screenshots/dialog-mcp.png) | ![Markdown](docs/images/screenshots/markdown.png) |
 
-`电商问数` 要解决的就是这个问题：
+## 主要能力
 
-- 用户用自然语言提问
-- 系统自动召回相关字段、指标和字段取值
-- 大模型基于上下文进行分步推理
-- 生成 SQL 并查询数据仓库
-- 以流式方式返回分析结果
+**检索层**
 
-## ✨ 项目亮点
+- 元数据知识库：表、字段、指标、字段指标关系落 MySQL；字段与指标语义落 Qdrant；字段真实取值落 Elasticsearch
+- 一个字段拆成 `name` / `description` / `alias:*` 多个向量点，提高同义问法的召回率
+- 三路并行召回 + LLM 查询扩展（字段、指标、取值各有一套扩展提示词）
+- 字段取值走 ES + IK 分词，解决"华北 / 华北大区"这类条件值与存储值不一致的问题
 
-- **检索 + 推理 + 生成，而不是模型直出 SQL**
-    - 先围绕问题召回相关字段、指标和值域，再组织上下文生成 SQL，整体链路更稳、更可控。
-- **面向企业问数场景的混合检索**
-    - `Qdrant` 负责字段和指标的语义召回。
-    - `Elasticsearch` 负责字段取值的全文检索。
-    - `MySQL` 负责保存完整、权威的结构化元数据。
-- **支持字段、指标、取值三类信息协同召回**
-    - 比单纯做表级或字段级检索更贴近真实企业分析流程。
-- **从检索到执行的完整可运行链路**
-    - 不停留在 Prompt 设计，而是会真实生成 SQL、执行查询，并以流式方式返回结果。
-- **工程化后端结构清晰**
-    - 基于 `FastAPI + LangGraph + Repository + Client Manager` 组织配置、客户端、仓储层、服务层与智能体流程，便于维护和扩展。
-- **不仅有实战代码，还有完整配套教程文档**
-    - 项目配有一套系统化、持续更新、完全免费的教程讲义，适合按章节从数仓基础、元数据知识库到问数智能体流程逐步学习。
-- **兼顾学习价值与可扩展性**
-    - 既可以按教程章节逐步理解，也可以在此基础上继续扩展权限控制、SQL 审核、结果可视化等能力。
+**编排层**
 
-这套课程十分适合这些场景：
+- LangGraph 状态图，14 个节点：并行扇出 → 扇入合并 → 条件分支
+- `State` 只放业务数据，`Context` 放仓储与客户端，两者严格分离
+- SQL 闭环：生成 → `sqlglot` 作用域校验 → `EXPLAIN` → 执行；校验或执行失败都回到同一个修正节点，最多重试 2 次
+- 上下文充分性检查：检索不到对应表或指标时直接说明缺什么，不硬编 SQL
+- 一条 SQL 只允许 `SELECT`，禁止 DML/DDL/`INTO`/`LOCK` 与危险函数，并可按知识库限定可用表
 
-- 想系统学习 `LangGraph`，但不想只停留在几个玩具节点。
-- 想把 `MySQL`、`Qdrant`、`Elasticsearch` 和大模型放到同一个业务场景里理解。
-- 想做一个比简单模型调用更接近实际开发的 AI Agent 项目。
-- 想把项目写进简历，并且能说清楚数据层、检索层、智能体层、服务层和前端层分别做了什么。
+**数据接入**
 
-## 🏗️ 系统架构
+- 知识库 / 数据集管理：一个知识库可包含多张表
+- Excel 导入：上传后自动推断字段类型、描述、别名与业务指标，进入草稿审核，确认后才写入知识库
+- 导入任务后台执行，支持进度、失败重试与草稿续审
 
-![电商问数系统架构图：前端通过 FastAPI 和 SSE 连接后端，LangGraph 问数智能体基于 Jieba、MySQL、Qdrant、Elasticsearch 和 LLM 完成召回、SQL 生成校验执行与结果返回](docs/images/shopkeeper-agent-system-architecture.svg)
+**对外集成**
 
-项目围绕两条主线展开：
+- **MCP 服务端**：把问数能力与知识库列表暴露成 MCP 工具，供其他 Agent 调用
+- **MCP 客户端**：可连接外部 MCP 服务，选择工具后由模型自主完成多轮工具调用
 
-| 主线             | 做什么                                                                   | 涉及模块                                     |
-| ---------------- | ------------------------------------------------------------------------ | -------------------------------------------- |
-| 元数据知识库构建 | 抽取教学数仓中的表、字段、指标和字段取值，写入结构化库、向量库和全文索引 | `MySQL` / `Qdrant` / `Elasticsearch` / `TEI` |
-| 自然语言问数     | 基于用户问题完成召回、上下文整理、SQL 生成校验执行，并把过程流式返回前端 | `LangGraph` / `FastAPI` / `SSE` / `React`    |
+**工程与前端**
 
-![电商问数查询结果页：LangGraph 执行流程、SQL 校验执行和查询结果表格](docs/images/shopkeeper-agent-query-result.jpg)
+- SSE 事件协议（`progress` / `result` / `notice` / `error`），前端按步骤实时渲染
+- 会话持久化（SQLite），刷新后继续
+- `request_id` 贯穿日志，便于排查一次问数的完整链路
+- 前端：统一设计令牌、执行流程时间线、结果表（数字千分位 / 右对齐）、Markdown 渲染、响应式布局
 
-## 🛠️ 项目技术栈
+## 架构
 
-| 模块       | 技术                              | 作用                                           |
-| ---------- | --------------------------------- | ---------------------------------------------- |
-| 教学数仓   | `MySQL`                           | 模拟事实表、维度表和分析型查询环境             |
-| 元数据库   | `MySQL` / `SQLAlchemy`            | 保存表、字段、指标、字段指标关系等结构化元数据 |
-| 向量检索   | `Qdrant`                          | 保存字段和指标向量，支持语义召回               |
-| 全文检索   | `Elasticsearch`                   | 保存字段真实取值，支持关键词和值域检索         |
-| Embedding  | `TEI` / `BAAI/bge-large-zh-v1.5`  | 将字段、指标、问题等文本转成向量               |
-| 智能体编排 | `LangGraph`                       | 组织多阶段问数工作流                           |
-| 模型接入   | `LangChain`                       | 封装 LLM 与 Embedding 调用                     |
-| 后端接口   | `FastAPI`                         | 提供问数 API、依赖注入和生命周期管理           |
-| 流式协议   | `SSE`                             | 实时返回节点进度、查询结果和错误消息           |
-| 前端       | `React` / `Vite` / `Tailwind CSS` | 提供聊天式问数界面和流程展示                   |
-| 日志追踪   | `ContextVar` / `loguru`           | 为并发请求注入 request_id，便于排查链路        |
-| 依赖管理   | `uv` / `pnpm`                     | 管理 Python 后端和前端依赖                     |
+![系统架构](docs/images/shopkeeper-agent-system-architecture.svg)
 
-## 📁 项目结构
+```text
+浏览器 ──POST /api/query──▶ FastAPI ──▶ LangGraph ──┬─▶ Jieba 关键词抽取
+                            │  SSE 流式返回          ├─▶ MySQL   元数据 / 教学数仓
+                            │                        ├─▶ Qdrant  字段 / 指标向量
+                            ▼                        ├─▶ ES      字段真实取值
+                        React 前端                    ├─▶ TEI     bge-large-zh-v1.5
+                                                      └─▶ LLM    SQL 生成与修正
+```
+
+## 技术栈
+
+| 模块 | 技术 | 作用 |
+| --- | --- | --- |
+| 智能体编排 | LangGraph | 多阶段问数工作流、并行召回、条件分支 |
+| 模型接入 | LangChain | LLM 与 Embedding 调用封装 |
+| 向量检索 | Qdrant | 字段与指标的语义召回 |
+| 全文检索 | Elasticsearch + IK | 字段真实取值的关键词召回 |
+| 元数据 / 数仓 | MySQL + SQLAlchemy | 结构化元数据与模拟教学数仓 |
+| Embedding | TEI + BAAI/bge-large-zh-v1.5 | 文本向量化 |
+| 后端 | FastAPI | 查询接口、依赖注入、生命周期管理 |
+| 流式协议 | SSE | 节点进度与结果实时返回 |
+| SQL 安全 | sqlglot | 单条 SELECT 校验、表白名单、危险操作拦截 |
+| 前端 | React 19 + Vite + Tailwind | 对话式问数界面 |
+| 工具协议 | MCP | 服务端暴露能力 + 客户端调用外部工具 |
+| 会话存储 | SQLite | 会话与消息持久化 |
+| 依赖管理 | uv / pnpm | Python 与前端依赖 |
+
+## 目录结构
 
 ```text
 shopkeeper-agent/
 ├── app/
-│   ├── agent/            # LangGraph 图、状态、上下文和各类节点
-│   ├── api/              # FastAPI 路由、依赖注入、生命周期和请求结构
-│   ├── clients/          # MySQL、Qdrant、Elasticsearch、Embedding 客户端管理
-│   ├── conf/             # 配置 dataclass 与配置加载工具
-│   ├── core/             # 日志、request_id 上下文等通用能力
-│   ├── entities/         # 更贴近业务语义的数据对象
-│   ├── models/           # SQLAlchemy ORM 模型
-│   ├── prompt/           # Prompt 加载工具
-│   ├── repositories/     # MySQL、Qdrant、Elasticsearch 数据访问层
-│   ├── scripts/          # 元数据知识库构建脚本
-│   └── services/         # 元数据构建服务和问数查询服务
+│   ├── agent/            # LangGraph 图、状态、上下文与各节点
+│   ├── api/              # FastAPI 路由、依赖注入、生命周期、请求结构
+│   ├── clients/          # MySQL / Qdrant / ES / Embedding 客户端管理
+│   ├── core/             # 日志、request_id、SQL 作用域校验
+│   ├── entities/         # 业务实体
+│   ├── models/           # SQLAlchemy ORM、草稿与会话存储
+│   ├── prompt/           # Prompt 加载
+│   ├── repositories/     # MySQL / Qdrant / ES 数据访问层
+│   ├── scripts/          # 知识库构建、评测脚本
+│   └── services/         # 元数据构建、Excel 导入、MCP、问数服务
 ├── conf/                 # app_config.yaml、meta_config.yaml
-├── docker/               # Docker Compose、MySQL 初始化 SQL、ES 插件、Embedding 挂载目录
-├── frontend/             # React + Vite + Tailwind CSS 前端项目
-├── prompts/              # SQL 生成、修正、过滤等 Prompt 模板
-├── main.py               # FastAPI 应用入口
-└── pyproject.toml        # Python 项目依赖与工具配置
+├── data/evaluation/      # 版本化评测集
+├── docker/               # Compose、MySQL 初始化 SQL、ES 插件、Embedding 挂载
+├── docs/images/          # 架构图与界面截图
+├── frontend/             # React + Vite + Tailwind 前端
+├── prompts/              # SQL 生成、修正、过滤等提示词
+├── tests/                # 导入、元数据审核、查询隔离测试
+├── main.py               # FastAPI 入口
+└── pyproject.toml
 ```
 
-## 🚀 快速开始
+## 快速开始
 
-当前仓库已经包含一套可直接启动的本地开发环境，你可以按照以下顺序启动项目。
+### 1. 环境
 
-### 1. 准备环境
-
-- Python `>= 3.14`
-- `uv`
+- Python `>= 3.14`、[uv](https://docs.astral.sh/uv/)
 - Docker 与 Docker Compose
-- Node.js 与 `pnpm`
+- Node.js 18+ 与 pnpm
 
-### 2. 克隆项目
-
-```bash
-git clone https://github.com/didilili/shopkeeper-agent.git
-cd shopkeeper-agent
-```
-
-### 3. 安装后端依赖
+### 2. 安装依赖
 
 ```bash
+git clone https://github.com/xz2321/shop-agent.git
+cd shop-agent
 uv sync
 ```
 
-### 4. 配置大模型 API Key
+### 3. 配置模型
 
 ```bash
 cp .env.example .env
 ```
 
-把 `.env` 中的 `LLM_API_KEY` 替换成真实密钥：
-
-```bash
-LLM_API_KEY=your_real_api_key
-```
-
-默认配置使用兼容 OpenAI 接口的硅基流动服务：
+把 `.env` 里的 `LLM_API_KEY` 换成真实密钥。默认接 DeepSeek：
 
 ```yaml
 llm:
-    model_name: Pro/zai-org/GLM-5.1
-    api_key: ${oc.env:LLM_API_KEY}
-    base_url: https://api.siliconflow.cn/v1
+  model_name: deepseek-v4-pro
+  api_key: ${oc.env:LLM_API_KEY}
+  base_url: https://api.deepseek.com
 ```
 
-如需使用其他兼容 OpenAI API 的模型平台，修改 [conf/app_config.yaml](conf/app_config.yaml) 中的 `model_name` 和 `base_url`。
+需要换模型时改 [conf/app_config.yaml](conf/app_config.yaml) 的 `model_name` 与 `base_url`（兼容 OpenAI 协议即可）。
 
-### 5. 准备 Embedding 模型
-
-项目通过 `TEI` 加载 `BAAI/bge-large-zh-v1.5`。模型文件体积较大，无法再仓库中进行提交，需要先下载到 Docker 挂载目录：
+### 4. 准备 Embedding 模型
 
 ```bash
 uv run hf download BAAI/bge-large-zh-v1.5 --local-dir docker/embedding/bge-large-zh-v1.5
 ```
 
-如果手动下载，请解压到：`docker/embedding/bge-large-zh-v1.5`路径下。
+模型体积较大，已在 `.gitignore` 中排除，需要本地下载。
 
-### 6. 启动 Docker 基础服务
+### 5. 启动基础服务
 
 ```bash
 docker compose -f docker/docker-compose.yaml up -d
 ```
 
-默认端口：
-
-| 服务          | 端口   |
-| ------------- | ------ |
-| MySQL         | `3306` |
+| 服务 | 端口 |
+| --- | --- |
+| MySQL（元数据库 + 教学数仓） | `3307` |
+| Qdrant | `6333` |
 | Elasticsearch | `9200` |
-| Kibana        | `5601` |
-| Qdrant        | `6333` |
-| Embedding     | `8081` |
+| Kibana | `5601` |
+| Embedding (TEI) | `8081` |
 
-> `docker/mysql/meta.sql` 和 `docker/mysql/dw.sql` 会在 MySQL 容器首次启动时自动初始化元数据库和教学数仓。
+> Embedding 服务首次启动需要加载模型，CPU 环境下可能要几分钟到半小时，日志出现 `Ready` 后才可检索。
 
-### 7. 构建元数据知识库
+### 6. 构建元数据知识库
 
 ```bash
 uv run python -m app.scripts.build_meta_knowledge -c conf/meta_config.yaml
 ```
 
-这一步会把表字段元数据写入 MySQL，把字段和指标向量写入 Qdrant，并把字段真实取值写入 Elasticsearch。
+会把表字段写入 MySQL、字段与指标向量写入 Qdrant、字段真实取值写入 Elasticsearch。
 
-### 8. 启动后端
+### 7. 启动后端
 
 ```bash
-uv run fastapi dev main.py
+uv run uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-后端接口：
+> Windows 下如果直接用 `fastapi dev main.py` 报 `UnicodeEncodeError: 'gbk' codec ...`，是控制台编码问题（CLI 启动时会打印 emoji）。先 `chcp 65001`，或像上面这样直接用 uvicorn。
 
-```text
-POST http://127.0.0.1:8000/api/query
-```
+接口：`POST http://127.0.0.1:8000/api/query`，文档：`http://127.0.0.1:8000/docs`
 
-请求示例：
-
-```json
-{
-    "query": "统计华北地区的销售总额"
-}
-```
-
-SSE 消息类型：
-
-| 类型       | 含义         |
-| ---------- | ------------ |
-| `progress` | 节点执行进度 |
-| `result`   | 最终查询结果 |
-| `error`    | 全局异常消息 |
-
-聊天会话和消息记录通过后端 `GET/PUT /api/sessions` 接口持久化到 SQLite，数据库文件位于 `data/sessions/sessions.sqlite3`。升级后首次启动时，浏览器中已有的旧会话会在 SQLite 尚无会话记录时自动迁移。
-
-### 9. 启动前端
+### 8. 启动前端
 
 ```bash
 cd frontend
@@ -238,71 +218,51 @@ pnpm install
 pnpm dev
 ```
 
-前端默认通过 Vite 代理把 `/api` 转发到 `http://127.0.0.1:8000`。如需修改：
+默认 `http://127.0.0.1:5173`，通过 Vite 代理把 `/api` 转发到 8000。
+
+## 评测
+
+`data/evaluation/ecommerce_sales_v1.json` 是一份版本化评测集，每个用例包含自然语言问题与 `gold_sql`，按查询结果比对而不是 SQL 字符串：
 
 ```bash
-cd frontend
-cp .env.example .env
+uv run python -m app.scripts.evaluate_query --base-url http://127.0.0.1:8000
 ```
+
+可只跑指定用例：
 
 ```bash
-VITE_DEV_PROXY_TARGET=http://127.0.0.1:8000
+uv run python -m app.scripts.evaluate_query --ids group_region_gmv rank_top_products
 ```
 
-### 使用内置 MCP 客户端
+报告默认写入 `data/evaluation/latest_report.json`（已加入 `.gitignore`）。
 
-前端的「MCP 工具」入口可以连接外部 MCP 服务并读取工具说明。当前支持 Streamable HTTP；本机服务可使用 `http://127.0.0.1:<端口>/mcp`，远程服务请使用 HTTPS。连接后勾选允许模型调用的工具，再启用「用 MCP 工具回答新问题」。关闭该选项时，问题仍走项目原有的 LangGraph 问数流程。
+## 与上游教程版的差异
 
-本项目也通过 `http://127.0.0.1:8000/mcp` 发布 MCP 服务，提供 `ask_analytics_question` 和 `list_knowledge_bases` 工具。启动项目后，在「MCP 工具」中填入该地址并读取工具，即可让当前网页客户端通过 MCP 调用本项目的问数流程。MCP 服务地址和可选 Bearer Token 保存在当前浏览器本地；后端会代表客户端连接 MCP 服务。仅连接可信服务并启用可信工具。
+- 新增知识库 / 数据集管理，问数可按知识库限定范围
+- 新增 Excel 导入与草稿审核流程，支持后台导入任务与失败重试
+- 新增 MCP 服务端与客户端
+- 新增 SQLite 会话持久化
+- 新增 SQL 作用域校验（sqlglot）、上下文充分性检查、自动修正重试上限
+- 新增评测集与评测脚本
+- 前端完全重写：设计令牌、执行流程时间线、结果表、Markdown 渲染、响应式
 
-后端接口：`POST /api/mcp/tools` 用于发现工具；`POST /api/mcp/query` 通过模型选择并执行已启用的工具，SSE 流会返回每次工具调用、结果和最终回答。
+## 能力边界
 
-## 📚 配套教程目录
+这个项目关注"把智能问数的完整链路讲清楚、跑起来"，没有覆盖生产治理能力：
 
-教程总入口：[电商问数完整教程](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/0-%E5%89%8D%E8%A8%80)
+- 用户登录、角色与数据权限（当前只有知识库级别的表范围约束）
+- 多租户隔离、配额与限流
+- SQL 审核白名单之外的成本估算与慢查询治理
+- 多轮追问改写、长期记忆
+- 监控告警、链路追踪平台与灰度发布
+- 完整的自动化回归与线上评测体系
 
-| 章节 | 标题                                                                                                                                                                                                                                                                              | 学习重点                                                                 | 对应分支                           |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------- |
-| 0    | [前言](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/0-%E5%89%8D%E8%A8%80)                                                                                                                           | 项目定位、学习价值与能力边界                                             | `-`                                |
-| 1    | [项目概述与数仓基础](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/1-%E9%A1%B9%E7%9B%AE%E6%A6%82%E8%BF%B0%E4%B8%8E%E6%95%B0%E4%BB%93%E5%9F%BA%E7%A1%80)                                              | 业务库、数仓、事实表、维度表与教学数仓设计                               | `-`                                |
-| 2    | [项目整体架构与智能体流程](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/2-%E9%A1%B9%E7%9B%AE%E6%95%B4%E4%BD%93%E6%9E%B6%E6%9E%84%E4%B8%8E%E6%99%BA%E8%83%BD%E4%BD%93%E6%B5%81%E7%A8%8B)             | MySQL、Qdrant、Elasticsearch、LLM 与 Agent 工作流如何协作                | `-`                                |
-| 3    | [开发环境与基础服务准备](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/3-%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83%E4%B8%8E%E5%9F%BA%E7%A1%80%E6%9C%8D%E5%8A%A1%E5%87%86%E5%A4%87)                        | uv、Docker Compose、MySQL、Qdrant、Elasticsearch、Kibana、Embedding 服务 | `03-env-services`                  |
-| 4    | [项目结构与基础服务配置管理](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/4-%E9%A1%B9%E7%9B%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E5%9F%BA%E7%A1%80%E6%9C%8D%E5%8A%A1%E9%85%8D%E7%BD%AE%E7%AE%A1%E7%90%86)  | 工程结构、YAML 配置、OmegaConf 与 dataclass 配置加载                     | `04-structure-config`              |
-| 5    | [Qdrant 与 ES 快速入门与接入](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/5-Qdrant%E4%B8%8EES%E5%BF%AB%E9%80%9F%E5%85%A5%E9%97%A8%E4%B8%8E%E6%8E%A5%E5%85%A5)                                      | 向量检索、全文检索与客户端管理                                           | `05-qdrant-es`                     |
-| 6    | [MySQL、Embedding 接入与日志管理](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/6-MySQL%E3%80%81Embedding%E4%B8%8E%E6%97%A5%E5%BF%97%E7%AE%A1%E7%90%86)                                              | 异步 MySQL、TEI Embedding、loguru 日志                                   | `06-mysql-embedding-log`           |
-| 7    | [元数据知识库总览与构建入口](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/7-%E5%85%83%E6%95%B0%E6%8D%AE%E7%9F%A5%E8%AF%86%E5%BA%93%E6%80%BB%E8%A7%88%E4%B8%8E%E6%9E%84%E5%BB%BA%E5%85%A5%E5%8F%A3)  | 元数据知识库产物、存储分工和构建入口                                     | `07-metadata-base-overview`        |
-| 8    | [表与字段信息同步到元数据库](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/8-%E8%A1%A8%E4%B8%8E%E5%AD%97%E6%AE%B5%E4%BF%A1%E6%81%AF%E5%90%8C%E6%AD%A5%E5%88%B0%E5%85%83%E6%95%B0%E6%8D%AE%E5%BA%93)  | Service、Repository、Mapper、ORM 如何配合入库                            | `08-metadata-table-column-sync`    |
-| 9    | [字段与指标检索能力构建](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/9-%E5%AD%97%E6%AE%B5%E4%B8%8E%E6%8C%87%E6%A0%87%E6%A3%80%E7%B4%A2%E8%83%BD%E5%8A%9B%E6%9E%84%E5%BB%BA)                        | 字段向量索引、字段值全文索引和指标向量索引                               | `09-metadata-retrieval-capability` |
-| 10   | [问数智能体总览与工作流骨架](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/10-%E9%97%AE%E6%95%B0%E6%99%BA%E8%83%BD%E4%BD%93%E6%80%BB%E8%A7%88%E4%B8%8E%E5%B7%A5%E4%BD%9C%E6%B5%81%E9%AA%A8%E6%9E%B6) | LangGraph 工作流骨架与节点设计                                           | `10-agent-workflow-skeleton`       |
-| 11   | [关键词抽取与多路召回](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/11-%E5%85%B3%E9%94%AE%E8%AF%8D%E6%8A%BD%E5%8F%96%E4%B8%8E%E5%A4%9A%E8%B7%AF%E5%8F%AC%E5%9B%9E)                                  | 关键词抽取，字段、指标和字段取值并行召回                                 | `11-agent-keyword-multi-recall`    |
-| 12   | [召回信息合并与上下文构建](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/12-%E5%8F%AC%E5%9B%9E%E4%BF%A1%E6%81%AF%E5%90%88%E5%B9%B6%E4%B8%8E%E4%B8%8A%E4%B8%8B%E6%96%87%E6%9E%84%E5%BB%BA)            | 召回结果合并、依赖字段补齐和值域上下文构建                               | `12-agent-merge-retrievals`        |
-| 13   | [SQL 生成前的信息过滤与补全](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/13-SQL%E7%94%9F%E6%88%90%E5%89%8D%E7%9A%84%E4%BF%A1%E6%81%AF%E8%BF%87%E6%BB%A4%E4%B8%8E%E8%A1%A5%E5%85%A8)                | 候选表字段过滤、指标过滤、日期和数据库上下文补齐                         | `13-agent-filter-extra-context`    |
-| 14   | [SQL 生成与执行闭环](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/14-SQL%E7%94%9F%E6%88%90%E4%B8%8E%E6%89%A7%E8%A1%8C%E9%97%AD%E7%8E%AF)                                                            | SQL 生成、EXPLAIN 校验、错误修正和最终执行                               | `14-agent-sql-loop`                |
-| 15   | [API 接口基础与 FastAPI 入门](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/15-API%E6%8E%A5%E5%8F%A3%E5%9F%BA%E7%A1%80%E4%B8%8EFastAPI%E5%85%A5%E9%97%A8)                                            | `/api/query`、StreamingResponse 和 SSE 基础                              | `15-api-streaming-basics`          |
-| 16   | [查询接口实现与依赖组装](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/16-%E6%9F%A5%E8%AF%A2%E6%8E%A5%E5%8F%A3%E5%AE%9E%E7%8E%B0%E4%B8%8E%E4%BE%9D%E8%B5%96%E7%BB%84%E8%A3%85)                       | QueryService、依赖注入和应用生命周期资源管理                             | `16-api-query-service`             |
-| 17   | [前后端联调与日志追踪](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/17-%E5%89%8D%E5%90%8E%E7%AB%AF%E8%81%94%E8%B0%83%E4%B8%8E%E6%97%A5%E5%BF%97%E8%BF%BD%E8%B8%AA)                                  | SSE 消息协议、前端展示、异常兜底和 request_id 日志追踪                   | `17-api-integration-logging`       |
+## 致谢
 
-可以用分支切换对照每一阶段的代码演进：
+- 原始项目：[didilili/shopkeeper-agent](https://github.com/didilili/shopkeeper-agent)
+- 教程体系：[ai-agents-from-zero](https://github.com/didilili/ai-agents-from-zero)
+- 本项目基于尚硅谷「大模型智能体掌柜问数」项目的思路整理与扩展
 
-```bash
-git checkout 04-structure-config
-git checkout main
-```
+## License
 
-`main` 分支保留当前完整闭环版本。
-
-> 本项目基于尚硅谷「大模型智能体掌柜问数」项目，并在此基础上整理完善。
-
-## 🚧 能力边界
-
-这套项目主要关注智能问数的学习流程，不刻意覆盖生产治理能力，例如：
-
-- 用户登录、角色权限和数据权限控制
-- 多租户隔离
-- SQL 安全审计和执行白名单
-- 查询缓存、限流和性能治理
-- 系统化评测集与自动化回归评测
-- 监控告警、链路追踪平台和灰度发布
-- 更复杂的多轮问数记忆、追问改写和会话管理
-
-这些能力适合在基础流程跑通之后继续扩展。`shopkeeper-agent` 更适合承担一个清晰角色：先把智能问数最关键、最必要、最值得学习的工程链路讲清楚、跑起来，并为后续扩展企业级能力打基础。
+[MIT](LICENSE)，原始版权归原作者所有。

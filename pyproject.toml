@@ -1,7 +1,7 @@
 [project]
 name = "shopkeeper-agent"
 version = "0.1.0"
-description = "Add your description here"
+description = "基于 LangGraph 的 NL2SQL 电商问数智能体：混合检索、多阶段推理与 SQL 生成校验执行"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
