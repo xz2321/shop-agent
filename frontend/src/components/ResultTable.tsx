@@ -21,8 +21,14 @@ function normalizeRows(data: unknown): Array<Record<string, unknown>> {
   return [{ 值: data ?? "" }];
 }
 
-function formatCell(value: unknown) {
+function formatCell(value: unknown, numeric = false) {
   if (value === null || value === undefined) return "—";
+  if (typeof value === "number") {
+    // 数字统一加千分位，最多两位小数；整数不补 .00
+    return numeric
+      ? value.toLocaleString("zh-CN", { maximumFractionDigits: 2 })
+      : String(value);
+  }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -101,7 +107,7 @@ export function ResultTable({ data }: { data: unknown }) {
                         : "whitespace-nowrap border-b border-ink/[0.06] px-3.5 py-2 text-ink/75"
                     }
                   >
-                    {formatCell(row[column])}
+                    {formatCell(row[column], numericColumn.get(column))}
                   </td>
                 ))}
               </tr>
