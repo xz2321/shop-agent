@@ -68,4 +68,5 @@ docker/embedding/
 # Local agent skill kit and QA screenshots (machine-specific, large)
 /.dsh/
 /frontend/.taste-skill/
-/.ruff_cache/
+/.ruff_cache/# Generated evaluation report
+/data/evaluation/latest_report.json

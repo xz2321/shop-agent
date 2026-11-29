@@ -6,6 +6,7 @@ import json
 import math
 import time
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,9 @@ def normalize(value: Any) -> Any:
         return [normalize(v) for v in value]
     if isinstance(value, (datetime, date)):
         return value.isoformat()
+    # MySQL DECIMAL 列会返回 Decimal，JSON 无法直接序列化，统一转成 float
+    if isinstance(value, Decimal):
+        return float(value)
     if isinstance(value, float):
         return round(value, 6)
     if hasattr(value, "item"):
@@ -36,6 +40,28 @@ def normalize(value: Any) -> Any:
 
 def row_values(row: dict[str, Any]) -> tuple[Any, ...]:
     return tuple(normalize(value) for value in row.values())
+
+
+def as_number(value: Any) -> float | None:
+    """把数字或数字字符串转成 float；无法转换时返回 None。
+
+    SSE 返回的结果经过 JSON 序列化后，MySQL DECIMAL 会以字符串形式到达
+    （例如 "622"），而 gold 行是 Decimal/float。若直接比较会误判为不相等，
+    因此两侧都先尝试按数值比较。
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float, Decimal)):
+        return float(value)
+    if isinstance(value, str):
+        candidate = value.strip().replace(",", "")
+        if not candidate:
+            return None
+        try:
+            return float(candidate)
+        except ValueError:
+            return None
+    return None
 
 
 def rows_equal(actual: list[dict], expected: list[dict]) -> bool:
@@ -49,8 +75,10 @@ def rows_equal(actual: list[dict], expected: list[dict]) -> bool:
         if len(actual_values) != len(expected_values):
             return False
         for left, right in zip(actual_values, expected_values):
-            if isinstance(left, (int, float)) and isinstance(right, (int, float)):
-                if not math.isclose(left, right, rel_tol=1e-6, abs_tol=1e-4):
+            left_number = as_number(left)
+            right_number = as_number(right)
+            if left_number is not None and right_number is not None:
+                if not math.isclose(left_number, right_number, rel_tol=1e-6, abs_tol=1e-4):
                     return False
             elif left != right:
                 return False
@@ -198,7 +226,7 @@ async def main() -> None:
         "results": results,
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     print(json.dumps({key: value for key, value in report.items() if key != "results"}, ensure_ascii=False, indent=2))
     print(f"Report: {args.report}")
     await dw_mysql_client_manager.close()
