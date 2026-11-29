@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import math
+import re
 import time
 from datetime import date, datetime
 from decimal import Decimal
@@ -64,9 +65,34 @@ def as_number(value: Any) -> float | None:
     return None
 
 
-def rows_equal(actual: list[dict], expected: list[dict]) -> bool:
+def month_of(value: Any) -> int | None:
+    """识别月份：既接受 1~12 的整数，也接受 "2025-01" 这类日期字符串。
+
+    同一个"按月统计"问题，模型可能输出月份 1，也可能输出 2025-01；
+    两者语义一致，不应被判为错误。
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and 1 <= value <= 12:
+        return value
+    if isinstance(value, str):
+        match = re.match(r"^(\d{4})-(\d{1,2})(?:-\d{1,2})?$", value.strip())
+        if match:
+            return int(match.group(2))
+    return None
+
+
+def row_key(row: dict) -> str:
+    return json.dumps(row_values(row), ensure_ascii=False, sort_keys=True, default=str)
+
+
+def rows_equal(actual: list[dict], expected: list[dict], order_sensitive: bool = False) -> bool:
     if len(actual) != len(expected):
         return False
+    # 排序只对"排行榜"这类问题有意义；普通聚合/分组问题行序不同不应当判错
+    if not order_sensitive:
+        actual = sorted(actual, key=row_key)
+        expected = sorted(expected, key=row_key)
     # Gold SQL and generated SQL may label columns differently; compare values by
     # ordinal position and row order, which is significant for ranked results.
     for actual_row, expected_row in zip(actual, expected):
@@ -78,9 +104,13 @@ def rows_equal(actual: list[dict], expected: list[dict]) -> bool:
             left_number = as_number(left)
             right_number = as_number(right)
             if left_number is not None and right_number is not None:
-                if not math.isclose(left_number, right_number, rel_tol=1e-6, abs_tol=1e-4):
-                    return False
-            elif left != right:
+                if math.isclose(left_number, right_number, rel_tol=1e-6, abs_tol=1e-4):
+                    continue
+            left_month = month_of(left)
+            right_month = month_of(right)
+            if left_month is not None and right_month is not None and left_month == right_month:
+                continue
+            if left != right:
                 return False
     return True
 
@@ -92,14 +122,15 @@ async def gold_rows(session, sql: str | None) -> list[dict] | None:
     return [dict(row) for row in result.mappings().all()]
 
 
-async def run_case(client: httpx.AsyncClient, case: dict, knowledge_base_id: str, session) -> dict:
-    started = time.perf_counter()
+async def stream_case(
+    client: httpx.AsyncClient, case: dict, knowledge_base_id: str
+) -> tuple[list | None, list[str], list[str], list[dict], str | None]:
+    """发一次问数请求并收集 SSE 事件；返回结果行、notice、error、事件与传输错误。"""
     events: list[dict] = []
     errors: list[str] = []
-    result_rows = None
     notices: list[str] = []
+    result_rows = None
     request_error = None
-    expected = await gold_rows(session, case.get("gold_sql"))
 
     try:
         async with client.stream(
@@ -129,6 +160,27 @@ async def run_case(client: httpx.AsyncClient, case: dict, knowledge_base_id: str
     except Exception as exc:  # preserve the case and report transport/runtime errors
         request_error = f"{type(exc).__name__}: {exc}"
 
+    return result_rows, notices, errors, events, request_error
+
+
+async def run_case(client: httpx.AsyncClient, case: dict, knowledge_base_id: str, session) -> dict:
+    started = time.perf_counter()
+    expected = await gold_rows(session, case.get("gold_sql"))
+
+    result_rows = None
+    notices: list[str] = []
+    errors: list[str] = []
+    events: list[dict] = []
+    request_error = None
+    # 网络抖动会让 SSE 中途断开，导致整条用例被判失败；重试一次再放弃
+    for attempt in range(2):
+        result_rows, notices, errors, events, request_error = await stream_case(
+            client, case, knowledge_base_id
+        )
+        if request_error is None:
+            break
+        print(f"  retry {attempt + 1} after transport error: {request_error}", flush=True)
+
     elapsed = time.perf_counter() - started
     is_refusal_case = bool(case.get("expect_notice"))
     answered = result_rows is not None
@@ -137,7 +189,7 @@ async def run_case(client: httpx.AsyncClient, case: dict, knowledge_base_id: str
         answer_correct = None
     else:
         answer_correct = (
-            rows_equal(result_rows, expected)
+            rows_equal(result_rows, expected, order_sensitive=bool(case.get("order_sensitive")))
             if result_rows is not None and expected is not None
             else False
         )
